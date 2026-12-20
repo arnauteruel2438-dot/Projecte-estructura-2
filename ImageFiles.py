@@ -9,7 +9,7 @@ import os
 class ImageFiles:
 
     def __init__(self):
-        # llistes de paths
+        # llistes de paths relatius (strings)
         self.actuals = []
         self.anteriors = []
 
@@ -24,6 +24,8 @@ class ImageFiles:
         for carpeta, subcarpetes, fitxers in os.walk(path):
             for nom in fitxers:
                 if nom.lower().endswith(".png"):
+                    # path tal com surt del disc (inclou ROOT_DIR),
+                    # després es passa per cfg.get_canonical_pathfile()
                     complet = os.path.join(carpeta, nom).replace(os.sep, "/")
                     self.actuals.append(complet)
 

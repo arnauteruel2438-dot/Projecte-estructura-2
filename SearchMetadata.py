@@ -8,6 +8,20 @@ class SearchMetadata:
 
     def __init__(self, image_data):
         self.data = image_data
+        # llista (uuid, prompt) per no cridar get_prompt a cada cerca
+        self.prompts = []
+        # cache de cerques ja fetes: subcadena -> llista d'uuids
+        self.cache = {}
+        self._crear_index()
+
+    def _crear_index(self):
+        self.prompts = []
+        for uuid in self.data.get_uuids():
+            text = self.data.get_prompt(uuid)
+            if text is not None:
+                self.prompts.append((uuid, str(text)))
+        self.mida = len(self.data)
+        self.cache = {}
 
     def _cerca(self, getter, sub: str) -> list:
         resultat = []
@@ -21,7 +35,18 @@ class SearchMetadata:
         return resultat
 
     def prompt(self, sub: str) -> list:
-        return self._cerca(self.data.get_prompt, sub)
+        if sub is None:
+            return []
+        sub = str(sub)
+        # si han canviat les imatges torno a fer la llista
+        if self.mida != len(self.data):
+            self._crear_index()
+        res = self.cache.get(sub)
+        if res is None:
+            res = [uuid for uuid, text in self.prompts if sub in text]
+            self.cache[sub] = res
+        # retorno una copia perque qui la rebi la pugui modificar
+        return list(res)
 
     def model(self, sub: str) -> list:
         return self._cerca(self.data.get_model, sub)
@@ -56,20 +81,23 @@ class SearchMetadata:
         return resultat
 
     def and_operator(self, list1: list, list2: list) -> list:
-        # els que són a les dues llistes
-        list1 = list1 or []
+        # els que son a les dues llistes
         segona = set(list2 or [])
+        vistos = set()
         resultat = []
-        for uuid in list1:
-            if uuid in segona and uuid not in resultat:
+        for uuid in (list1 or []):
+            if uuid in segona and uuid not in vistos:
+                vistos.add(uuid)
                 resultat.append(uuid)
         return resultat
 
     def or_operator(self, list1: list, list2: list) -> list:
         # els d'alguna de les dues, sense repetir
+        vistos = set()
         resultat = []
         for uuid in (list1 or []) + (list2 or []):
-            if uuid not in resultat:
+            if uuid not in vistos:
+                vistos.add(uuid)
                 resultat.append(uuid)
         return resultat
 
