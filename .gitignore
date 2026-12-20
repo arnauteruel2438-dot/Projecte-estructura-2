@@ -1,12 +1,14 @@
 # Fitxers que NO s'han de pujar (Gradescope fa servir els seus)
-cfg.py
+/cfg.py
 clip_vectors*.json
 *.png
 competition_images*/
 images/
-autograder_student.py
 
 # Python
 __pycache__/
 *.pyc
 .venv/
+
+# Dades locals per provar (imatges Image Corpus 10K i clip_vectors_2026.json)
+data/
