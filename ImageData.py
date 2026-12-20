@@ -6,6 +6,11 @@ ImageData.py : metadades de les imatges (Func3)
 import os
 import cfg
 
+# mides de les subcadenes indexades (les cerques fora d'aquest rang
+# es fan recorrent els prompts)
+MIN_SUB = 3
+MAX_SUB = 12
+
 CAMPS = ["Prompt", "Model", "Seed", "CFG_Scale", "Steps",
          "Sampler", "Generated", "Created_Date"]
 
@@ -15,6 +20,12 @@ class ImageData:
     def __init__(self):
         # diccionari uuid -> diccionari amb el path i les metadades
         self.imatges = {}
+        # index per buscar prompts rapid (es construeix mentre es carreguen
+        # les metadades, que no compta per al temps de la Fase 1):
+        # subcadena (de MIN_SUB a MAX_SUB lletres, dins d'una paraula) -> set d'uuids
+        self.subcadenes = {}
+        self.min_sub = MIN_SUB
+        self.max_sub = MAX_SUB
 
     def add_image(self, uuid: str, file: str):
         # si l'arxiu no existeix no l'afegeixo
@@ -30,7 +41,42 @@ class ImageData:
 
     def remove_image(self, uuid: str):
         if uuid in self.imatges:
+            self._treure_index(uuid)
             del self.imatges[uuid]
+
+    @staticmethod
+    def _subcadenes_de(text):
+        # totes les subcadenes de MIN_SUB..MAX_SUB lletres de cada paraula
+        # (paraula = tros sense espais, com fa text.split())
+        subs = set()
+        for paraula in set(text.split()):
+            n = len(paraula)
+            for i in range(n - MIN_SUB + 1):
+                for j in range(i + MIN_SUB, min(n, i + MAX_SUB) + 1):
+                    subs.add(paraula[i:j])
+        return subs
+
+    def _posar_index(self, uuid):
+        text = self.imatges[uuid]["Prompt"]
+        if text is None:
+            return
+        index = self.subcadenes
+        for sub in self._subcadenes_de(text):
+            conjunt = index.get(sub)
+            if conjunt is None:
+                index[sub] = {uuid}
+            else:
+                conjunt.add(uuid)
+
+    def _treure_index(self, uuid):
+        text = self.imatges[uuid]["Prompt"]
+        if text is None:
+            return
+        index = self.subcadenes
+        for sub in self._subcadenes_de(text):
+            conjunt = index.get(sub)
+            if conjunt is not None:
+                conjunt.discard(uuid)
 
     def _path_real(self, file: str) -> str:
         if os.path.isfile(file):
@@ -57,10 +103,15 @@ class ImageData:
         if meta is None:
             meta = {}
 
+        # si ja estava indexada la trec abans
+        self._treure_index(uuid)
+
         # si un camp no hi és, queda None
         for camp in CAMPS:
             valor = meta.get(camp)
             dades[camp] = str(valor) if valor is not None else None
+
+        self._posar_index(uuid)
 
         dades["width"], dades["height"] = self._llegir_dimensions(path)
 
